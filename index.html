@@ -253,7 +253,6 @@
                 || (/Version\/4\.0/i.test(UA) && /Chrome\//i.test(UA));
             var IS_IN_APP_BROWSER = IS_META || IS_WEBVIEW;
             var IS_ANDROID = /Android/i.test(UA);
-            var IS_IOS = /iPhone|iPad|iPod/i.test(UA);
 
             function sourceName() {
                 if (IS_FACEBOOK) return "Facebook";
@@ -338,9 +337,6 @@
                     setTimeout(function () {
                         try { frame.remove(); } catch (e) {}
                     }, 2500);
-                    if (hint) hint.classList.remove("hidden");
-                } else if (IS_IOS) {
-                    window.location.href = "googlechrome://navigate?url=" + encodeURIComponent(APK_URL);
                     if (hint) hint.classList.remove("hidden");
                 } else {
                     window.open(APK_URL, "_blank", "noopener");
