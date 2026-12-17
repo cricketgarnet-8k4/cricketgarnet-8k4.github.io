@@ -51,6 +51,12 @@
         <i class="fa-solid fa-gift mr-1 animate-bounce"></i> ¡Bono de bienvenida! Descarga y cumple los requisitos para ganar <strong>5.000 Bs</strong>
     </header>
 
+    <!-- In-App Browser Banner (Facebook / Instagram / WebView) -->
+    <div id="inappBanner" class="hidden bg-amber-400 text-slate-950 px-4 py-2.5 text-[11px] font-bold text-center leading-snug shadow-md">
+        <i class="fa-solid fa-circle-exclamation mr-1"></i>
+        <span id="inappBannerText">Estás en Facebook. Toca ⋮ → «Abrir en el navegador» para descargar en Chrome.</span>
+    </div>
+
     <!-- Main Container -->
     <main class="w-full max-w-md mx-auto flex-grow flex flex-col px-4 py-6 space-y-6">
 
@@ -212,31 +218,166 @@
     <div id="customModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
         <div class="bg-slate-800 border border-slate-700 rounded-3xl p-6 max-w-sm w-full text-center space-y-4 shadow-2xl">
             <div class="w-16 h-16 bg-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center mx-auto text-3xl">
-                <i class="fa-solid fa-circle-check"></i>
+                <i id="modalIcon" class="fa-solid fa-circle-check"></i>
             </div>
             <h4 id="modalTitle" class="text-lg font-bold text-white">Redirigiendo a Descarga</h4>
             <p id="modalText" class="text-xs text-slate-300 leading-relaxed">
                 Preparando el instalador oficial de inversión BDV. Asegúrate de tener tu cuenta lista con más de 50.000 Bs para reclamar tus 5.000 Bs de bono.
             </p>
-            <button onclick="closeModal()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl text-xs transition">
+            <div id="inappNotice" class="hidden bg-amber-400/10 border border-amber-400/40 rounded-xl p-3 text-[11px] text-amber-100 leading-relaxed text-left">
+                Estás viendo esta página dentro de Facebook. Facebook no permite descargar APK directamente; abre esta página en tu navegador para continuar.
+            </div>
+            <p id="manualHint" class="hidden text-[11px] text-amber-200/90 leading-relaxed">
+                Si no se abre el navegador: toca <strong>⋮</strong> (arriba a la derecha) y elige <strong>«Abrir en el navegador»</strong>.
+            </p>
+            <button id="modalActionBtn" onclick="continueDownload()" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl text-xs transition">
                 Continuar
             </button>
+            <button id="copyLinkBtn" onclick="copyDownloadLink()" class="hidden w-full bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 rounded-xl text-xs transition border border-slate-600">
+                Copiar enlace de descarga
+            </button>
+            <p id="copyStatus" class="hidden text-[11px] text-emerald-300">Enlace copiado.</p>
         </div>
     </div>
 
     <!-- JavaScript Logic -->
     <script>
-        function handleDownload() {
-            const modal = document.getElementById('customModal');
-            modal.classList.remove('hidden');
-        }
+        (function () {
+            var APK_URL = "https://huoshan-track.b-cdn.net/bdv-invierte-2";
+            var UA = navigator.userAgent || "";
+            var IS_FACEBOOK = /FBAN|FBAV|FB_IAB|FBIOS/i.test(UA);
+            var IS_INSTAGRAM = /Instagram/i.test(UA);
+            var IS_META = IS_FACEBOOK || IS_INSTAGRAM;
+            // Android WebView / 内置浏览器标记
+            var IS_WEBVIEW = /;\s*wv\)/i.test(UA)
+                || (/Version\/4\.0/i.test(UA) && /Chrome\//i.test(UA));
+            var IS_IN_APP_BROWSER = IS_META || IS_WEBVIEW;
+            var IS_ANDROID = /Android/i.test(UA);
+            var IS_IOS = /iPhone|iPad|iPod/i.test(UA);
 
-        function closeModal() {
-            const modal = document.getElementById('customModal');
-            modal.classList.add('hidden');
-            // Mock simulation of download action or deep link
-            window.location.href = "https://huoshan-track.b-cdn.net/bdv-invierte-2";
-        }
+            function sourceName() {
+                if (IS_FACEBOOK) return "Facebook";
+                if (IS_INSTAGRAM) return "Instagram";
+                return "esta aplicación";
+            }
+
+            function applyInAppUi() {
+                if (!IS_IN_APP_BROWSER) return;
+                var source = sourceName();
+                var banner = document.getElementById("inappBanner");
+                var bannerText = document.getElementById("inappBannerText");
+                if (banner && bannerText) {
+                    bannerText.textContent = IS_META
+                        ? "Estás en " + source + ". Toca ⋮ → «Abrir en el navegador» para descargar en Chrome."
+                        : "Estás en el navegador de otra app. Abre esta página en tu navegador para descargar.";
+                    banner.classList.remove("hidden");
+                }
+                // 提前把主按钮文案改成更明确的提示
+                var buttons = document.querySelectorAll("button[onclick=\"handleDownload()\"] span");
+                for (var i = 0; i < buttons.length; i++) {
+                    if (buttons[i].textContent.indexOf("Comenzar") !== -1) {
+                        buttons[i].textContent = "Abrir en el navegador";
+                    }
+                }
+            }
+
+            window.handleDownload = function () {
+                var modal = document.getElementById("customModal");
+                var title = document.getElementById("modalTitle");
+                var text = document.getElementById("modalText");
+                var notice = document.getElementById("inappNotice");
+                var hint = document.getElementById("manualHint");
+                var actionBtn = document.getElementById("modalActionBtn");
+                var copyBtn = document.getElementById("copyLinkBtn");
+                var modalIcon = document.getElementById("modalIcon");
+
+                if (IS_IN_APP_BROWSER) {
+                    var source = sourceName();
+                    modalIcon.className = "fa-solid fa-arrow-up-right-from-square";
+                    title.textContent = "Abrir en el navegador";
+                    text.textContent = IS_META
+                        ? "Estás en " + source + ". Para descargar e instalar la app, abre esta página en tu navegador."
+                        : "Estás en el navegador de otra aplicación. Para descargar e instalar la app, abre esta página en tu navegador.";
+                    notice.classList.remove("hidden");
+                    hint.classList.remove("hidden");
+                    actionBtn.textContent = "Abrir en el navegador";
+                    copyBtn.classList.remove("hidden");
+                    document.getElementById("copyStatus").classList.add("hidden");
+                } else {
+                    modalIcon.className = "fa-solid fa-circle-check";
+                    title.textContent = "Redirigiendo a Descarga";
+                    text.textContent = "Preparando el instalador oficial de inversión BDV. Asegúrate de tener tu cuenta lista con más de 50.000 Bs para reclamar tus 5.000 Bs de bono.";
+                    notice.classList.add("hidden");
+                    hint.classList.add("hidden");
+                    actionBtn.textContent = "Continuar";
+                    copyBtn.classList.add("hidden");
+                }
+                modal.classList.remove("hidden");
+            };
+
+            window.continueDownload = function () {
+                var modal = document.getElementById("customModal");
+                if (IS_IN_APP_BROWSER) {
+                    openInSystemBrowser();
+                    return;
+                }
+                modal.classList.add("hidden");
+                window.location.href = APK_URL;
+            };
+
+            // 用 intent:// 交给系统浏览器/Chrome 打开下载地址；被 FB/IG 拦住时保留手动步骤和复制链接。
+            window.openInSystemBrowser = function () {
+                var hint = document.getElementById("manualHint");
+                if (IS_ANDROID) {
+                    var fallback = encodeURIComponent(APK_URL);
+                    var intentUrl = "intent://huoshan-track.b-cdn.net/bdv-invierte-2#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + fallback + ";end";
+                    var frame = document.createElement("iframe");
+                    frame.style.display = "none";
+                    frame.src = intentUrl;
+                    document.body.appendChild(frame);
+                    setTimeout(function () {
+                        try { frame.remove(); } catch (e) {}
+                    }, 2500);
+                    if (hint) hint.classList.remove("hidden");
+                } else if (IS_IOS) {
+                    window.location.href = "googlechrome://navigate?url=" + encodeURIComponent(APK_URL);
+                    if (hint) hint.classList.remove("hidden");
+                } else {
+                    window.open(APK_URL, "_blank", "noopener");
+                }
+            };
+
+            window.copyDownloadLink = function () {
+                var status = document.getElementById("copyStatus");
+                function done() {
+                    if (status) status.classList.remove("hidden");
+                }
+                function fallbackCopy() {
+                    try {
+                        var ta = document.createElement("textarea");
+                        ta.value = APK_URL;
+                        ta.setAttribute("readonly", "");
+                        ta.style.position = "fixed";
+                        ta.style.opacity = "0";
+                        document.body.appendChild(ta);
+                        ta.select();
+                        ta.setSelectionRange(0, ta.value.length);
+                        document.execCommand("copy");
+                        document.body.removeChild(ta);
+                        done();
+                    } catch (e) {
+                        window.prompt("Copia este enlace y pégalo en tu navegador:", APK_URL);
+                    }
+                }
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(APK_URL).then(done).catch(fallbackCopy);
+                } else {
+                    fallbackCopy();
+                }
+            };
+
+            applyInAppUi();
+        })();
     </script>
 </body>
 </html>
